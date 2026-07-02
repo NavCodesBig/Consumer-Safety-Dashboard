@@ -10,10 +10,14 @@ function csvCell(value: string): string {
   return `"${v.replace(/"/g, '""')}"`;
 }
 
-export function exportRecallsCsv(recalls: Recall[]): void {
-  const header = ['Date', 'Source', 'Category', 'Severity', 'Title', 'Description', 'IL-8 Relevant', 'Link'];
+export function exportRecallsCsv(
+  recalls: Recall[],
+  relevantIds: ReadonlySet<string>,
+  districtName: string
+): void {
+  const header = ['Date', 'Source', 'Category', 'Severity', 'Title', 'Description', `${districtName} Relevant`, 'Link'];
   const rows = recalls.map((r) =>
-    [r.date, r.source, r.category, r.severity, r.title, r.description, r.isDistrictRelevant ? 'yes' : 'no', r.url ?? '']
+    [r.date, r.source, r.category, r.severity, r.title, r.description, relevantIds.has(r.id) ? 'yes' : 'no', r.url ?? '']
       .map(csvCell)
       .join(',')
   );

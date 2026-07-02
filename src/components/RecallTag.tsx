@@ -19,9 +19,17 @@ interface RecallTagProps {
   recall: Recall;
   isReviewed: boolean;
   onToggleReviewed: (id: string) => void;
+  isDistrictRelevant: boolean;
+  districtName: string;
 }
 
-export function RecallTag({ recall, isReviewed, onToggleReviewed }: RecallTagProps) {
+export function RecallTag({
+  recall,
+  isReviewed,
+  onToggleReviewed,
+  isDistrictRelevant,
+  districtName,
+}: RecallTagProps) {
   const style = severityStyles[recall.severity];
   const [expanded, setExpanded] = useState(false);
   // Rough proxy for "line-clamp-3 is actually hiding something" — avoids
@@ -80,9 +88,9 @@ export function RecallTag({ recall, isReviewed, onToggleReviewed }: RecallTagPro
           <span className="font-data text-ink-soft truncate">{recall.category}</span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {recall.isDistrictRelevant && (
+          {isDistrictRelevant && (
             <span className="font-data font-medium text-white bg-primary-dark px-2 py-0.5">
-              IL-8 RELEVANT
+              {districtName.toUpperCase()} RELEVANT
             </span>
           )}
           <button

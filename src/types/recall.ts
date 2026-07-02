@@ -13,9 +13,9 @@ export interface Recall {
   title: string;
   description: string;
   date: string; // ISO date string
-  category: string; // e.g. "Drugs", "Food", "Toys", "Electronics"
+  category: string; // e.g. "Drugs", "Food", "Consumer Products"
   severity: Severity;
   states: string[]; // states affected, if known
-  isDistrictRelevant: boolean; // heuristic match against IL-8
+  searchText: string; // combined text used for district-relevance matching
   url?: string;
 }

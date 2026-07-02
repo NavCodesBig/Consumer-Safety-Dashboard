@@ -14,6 +14,7 @@ interface FilterBarProps {
   onDistrictOnlyChange: (v: boolean) => void;
   hideReviewed: boolean;
   onHideReviewedChange: (v: boolean) => void;
+  districtName: string;
 }
 
 const SEVERITY_OPTIONS: { value: SeverityFilter; label: string }[] = [
@@ -35,6 +36,7 @@ export function FilterBar({
   onDistrictOnlyChange,
   hideReviewed,
   onHideReviewedChange,
+  districtName,
 }: FilterBarProps) {
   return (
     <div className="bg-paper border border-line p-4 space-y-3">
@@ -75,7 +77,7 @@ export function FilterBar({
               onChange={(e) => onDistrictOnlyChange(e.target.checked)}
               className="w-4 h-4 accent-primary"
             />
-            IL-8 relevant only
+            {districtName} relevant only
           </label>
           <label className="flex items-center gap-2 cursor-pointer text-sm text-ink">
             <input

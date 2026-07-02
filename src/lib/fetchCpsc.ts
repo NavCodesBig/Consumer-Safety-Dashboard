@@ -1,5 +1,4 @@
 import type { Recall } from '../types/recall';
-import { isDistrictRelevant } from './district';
 
 interface CpscHazard {
   Name: string;
@@ -98,7 +97,6 @@ export async function fetchCpscRecalls(limit = 60): Promise<Recall[]> {
     .map((r) => {
       const title = stripHtml(r.Title ?? 'Untitled recall');
       const description = stripHtml(r.Description ?? 'No description provided');
-      const searchText = `${title} ${description}`;
       return {
         id: `cpsc-${r.RecallID}`,
         source: 'CPSC' as const,
@@ -108,7 +106,7 @@ export async function fetchCpscRecalls(limit = 60): Promise<Recall[]> {
         category: 'Consumer Products',
         severity: estimateSeverity(r.Hazards),
         states: [],
-        isDistrictRelevant: isDistrictRelevant(searchText, []),
+        searchText: `${title} ${description}`,
         url: safeCpscUrl(r.URL),
       };
     });

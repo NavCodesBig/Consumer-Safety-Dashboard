@@ -1,19 +1,37 @@
 import { useMemo, useState } from 'react';
 import { useRecalls } from './lib/useRecalls';
 import { useReviewed } from './lib/useReviewed';
+import { useDistrictConfig } from './lib/useDistrictConfig';
+import { districtLabel, isDistrictRelevant, STATE_SEATS } from './lib/district';
 import { exportRecallsCsv } from './lib/exportCsv';
 import { RecallTag } from './components/RecallTag';
 import { FilterBar, type SeverityFilter } from './components/FilterBar';
 import { GovBanner } from './components/GovBanner';
+import { DistrictSettings } from './components/DistrictSettings';
 
 function App() {
   const { recalls, isLoading, error, warning, lastUpdated, refresh } = useRecalls();
   const { reviewed, toggleReviewed } = useReviewed();
+  const { config, updateConfig } = useDistrictConfig();
   const [activeCategory, setActiveCategory] = useState('All');
   const [severity, setSeverity] = useState<SeverityFilter>('all');
   const [search, setSearch] = useState('');
   const [districtOnly, setDistrictOnly] = useState(false);
   const [hideReviewed, setHideReviewed] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const label = districtLabel(config);
+  const stateName = STATE_SEATS[config.state].name;
+
+  // Relevance is computed here (not at fetch time) so changing the district
+  // re-flags the already-loaded recalls instantly, without refetching.
+  const relevantIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const r of recalls) {
+      if (isDistrictRelevant(r.searchText, r.states, config)) ids.add(r.id);
+    }
+    return ids;
+  }, [recalls, config]);
 
   // Derive the category list FROM the data rather than hardcoding it —
   // if FDA/CPSC add a new category tomorrow, this just works.
@@ -27,17 +45,12 @@ function App() {
     return recalls.filter((r) => {
       if (activeCategory !== 'All' && r.category !== activeCategory) return false;
       if (severity !== 'all' && r.severity !== severity) return false;
-      if (districtOnly && !r.isDistrictRelevant) return false;
+      if (districtOnly && !relevantIds.has(r.id)) return false;
       if (hideReviewed && reviewed.has(r.id)) return false;
       if (query && !`${r.title} ${r.description}`.toLowerCase().includes(query)) return false;
       return true;
     });
-  }, [recalls, activeCategory, severity, districtOnly, hideReviewed, reviewed, search]);
-
-  const districtCount = useMemo(
-    () => recalls.filter((r) => r.isDistrictRelevant).length,
-    [recalls]
-  );
+  }, [recalls, activeCategory, severity, districtOnly, hideReviewed, reviewed, search, relevantIds]);
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas">
@@ -47,7 +60,7 @@ function App() {
       <header className="bg-primary-darker text-white">
         <div className="max-w-5xl mx-auto px-6 py-6">
           <p className="font-data text-xs tracking-widest uppercase text-gold mb-2">
-            IL-8 Constituent Services · Safety Monitor
+            {label} Constituent Services · Safety Monitor
           </p>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -55,14 +68,21 @@ function App() {
                 Consumer Safety Dashboard
               </h1>
               <p className="text-sm text-white/80 mt-2 max-w-2xl">
-                Live FDA and CPSC recall data, filtered for relevance to Illinois's 8th
-                District. District relevance is a keyword heuristic — treat it as "likely
-                relevant," not confirmed.
+                Live FDA and CPSC recall data, filtered for relevance to {stateName}'s{' '}
+                {label} congressional district. District relevance is a keyword heuristic —
+                treat it as "likely relevant," not confirmed.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <button
-                onClick={() => exportRecallsCsv(filtered)}
+                onClick={() => setSettingsOpen((v) => !v)}
+                aria-expanded={settingsOpen}
+                className="text-sm font-semibold px-4 py-2 border-2 border-white/60 text-white hover:bg-white/10 transition-colors"
+              >
+                Change district
+              </button>
+              <button
+                onClick={() => exportRecallsCsv(filtered, relevantIds, label)}
                 disabled={filtered.length === 0}
                 className="text-sm font-semibold px-4 py-2 border-2 border-white text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
@@ -81,10 +101,18 @@ function App() {
       </header>
 
       <main className="flex-1 w-full max-w-5xl mx-auto px-6 py-6">
+        {settingsOpen && (
+          <DistrictSettings
+            config={config}
+            onChange={updateConfig}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
+
         {!isLoading && !error && (
           <div className="flex flex-wrap gap-x-6 gap-y-1 mb-3 font-data text-xs text-ink-soft">
             <span>{recalls.length} total recalls tracked</span>
-            <span>{districtCount} flagged as IL-8 relevant</span>
+            <span>{relevantIds.size} flagged as {label} relevant</span>
             {lastUpdated && <span>updated {lastUpdated.toLocaleTimeString()}</span>}
           </div>
         )}
@@ -96,6 +124,21 @@ function App() {
           >
             <strong className="font-bold">Partial data. </strong>
             {warning}
+          </div>
+        )}
+
+        {!isLoading && !error && config.cities.length === 0 && (
+          <div className="bg-paper border-l-4 border-primary px-4 py-3 mb-3 text-sm text-ink">
+            <strong className="font-bold">Tip: </strong>
+            No cities configured for {label} yet — relevance currently matches on state
+            only.{' '}
+            <button
+              onClick={() => setSettingsOpen(true)}
+              className="text-primary underline underline-offset-2 hover:text-primary-dark"
+            >
+              Add your district's cities
+            </button>{' '}
+            to catch recalls that name specific towns.
           </div>
         )}
 
@@ -111,6 +154,7 @@ function App() {
           onDistrictOnlyChange={setDistrictOnly}
           hideReviewed={hideReviewed}
           onHideReviewedChange={setHideReviewed}
+          districtName={label}
         />
 
         {isLoading && (
@@ -147,6 +191,8 @@ function App() {
                 recall={recall}
                 isReviewed={reviewed.has(recall.id)}
                 onToggleReviewed={toggleReviewed}
+                isDistrictRelevant={relevantIds.has(recall.id)}
+                districtName={label}
               />
             ))}
             {filtered.length === 0 && (
@@ -225,8 +271,8 @@ function App() {
             <div>
               <h2 className="font-bold mb-2">About this tool</h2>
               <p className="text-white/80">
-                Internal constituent-services tool for staff triage of federal recall
-                notices affecting the 8th Congressional District of Illinois.
+                Constituent-services tool for congressional staff triage of federal recall
+                notices. Currently monitoring {stateName} ({label}).
               </p>
             </div>
           </div>

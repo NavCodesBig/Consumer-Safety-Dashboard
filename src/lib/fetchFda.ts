@@ -1,5 +1,4 @@
 import type { Recall } from '../types/recall';
-import { isDistrictRelevant } from './district';
 
 // openFDA splits recalls across three separate endpoints by product type.
 // We hit all three in parallel and merge results.
@@ -59,7 +58,7 @@ export async function fetchFdaRecalls(limit = 20): Promise<Recall[]> {
           category: endpoint.category,
           severity: mapClassification(r.classification ?? ''),
           states,
-          isDistrictRelevant: isDistrictRelevant(searchText, states),
+          searchText,
         };
       });
     })
