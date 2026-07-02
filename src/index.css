@@ -1,27 +1,47 @@
-@import url('https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&family=Merriweather:wght@400;700&family=Roboto+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
 @theme {
-  /* Color tokens — hazard-tag / safety-bulletin palette */
-  --color-paper: #F7F5F0;
-  --color-ink: #1B2A4A;
-  --color-ink-soft: #445270;
-  --color-alert: #E8622C;
-  --color-alert-soft: #FBE4D8;
-  --color-amber: #D4A017;
-  --color-amber-soft: #FAEFCF;
-  --color-sage: #5C7A5C;
-  --color-sage-soft: #E4EBE1;
-  --color-line: #D8D3C6;
+  /* USWDS-derived color tokens (uswds.gov design tokens) */
+  --color-paper: #ffffff;
+  --color-canvas: #f0f0f0;        /* base-lightest — page/banner background */
+  --color-ink: #1b1b1b;           /* ink */
+  --color-ink-soft: #565c65;      /* base-dark */
+  --color-line: #dfe1e2;          /* base-lighter — borders */
 
-  /* Type tokens */
-  --font-display: 'Barlow Condensed', sans-serif;
-  --font-body: 'Public Sans', sans-serif;
-  --font-data: 'IBM Plex Mono', monospace;
+  --color-primary: #005ea2;       /* primary */
+  --color-primary-dark: #1a4480;  /* primary-dark */
+  --color-primary-darker: #162e51;/* primary-darker — header/footer */
+  --color-focus: #2491ff;         /* focus ring */
+  --color-gold: #ffbe2e;          /* flag gold */
+
+  /* Status colors — USWDS alert palette */
+  --color-alert: #b50909;         /* error-dark — high risk text/tag */
+  --color-alert-border: #d54309;  /* error */
+  --color-alert-soft: #f4e3db;    /* error-lighter */
+  --color-amber: #ffbe2e;         /* warning */
+  --color-amber-dark: #5c4809;    /* dark text on warning */
+  --color-amber-soft: #faf3d1;    /* warning-lighter */
+  --color-sage: #216e1f;          /* success-darker */
+  --color-sage-soft: #ecf3ec;     /* success-lighter */
+
+  /* Type tokens — Public Sans is the USWDS typeface */
+  --font-display: 'Merriweather', 'Georgia', serif;
+  --font-body: 'Public Sans', 'Helvetica Neue', sans-serif;
+  --font-data: 'Roboto Mono', monospace;
 }
 
 body {
-  background-color: var(--color-paper);
+  background-color: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-body);
+}
+
+/* USWDS-style visible focus for keyboard users */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 0.25rem solid var(--color-focus);
+  outline-offset: 0;
 }

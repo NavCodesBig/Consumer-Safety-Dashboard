@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import type { Recall } from '../types/recall';
 
+// USWDS alert palette: colored left border + small tag. Yellow gets dark
+// text (white fails contrast on #ffbe2e); red and green get white text.
 const severityStyles = {
-  high: { bg: 'bg-alert-soft', border: 'border-alert', text: 'text-alert', label: 'HIGH RISK' },
-  medium: { bg: 'bg-amber-soft', border: 'border-amber', text: 'text-amber', label: 'MODERATE' },
-  low: { bg: 'bg-sage-soft', border: 'border-sage', text: 'text-sage', label: 'LOW RISK' },
+  high: { border: 'border-l-alert-border', tag: 'bg-alert text-white', label: 'HIGH RISK' },
+  medium: { border: 'border-l-amber', tag: 'bg-amber text-ink', label: 'MODERATE' },
+  low: { border: 'border-l-sage', tag: 'bg-sage text-white', label: 'LOW RISK' },
 };
 
 function formatDate(iso: string): string {
@@ -28,18 +30,14 @@ export function RecallTag({ recall, isReviewed, onToggleReviewed }: RecallTagPro
 
   return (
     <article
-      className={`relative border-2 ${style.border} ${style.bg} rounded-sm p-4 pl-6 ${isReviewed ? 'opacity-55' : ''}`}
-      style={{
-        // clip-path carves a triangular notch out of the left edge,
-        // like a physical shipping/hazard tag would have for string.
-        clipPath: 'polygon(0% 50%, 12px 0%, 100% 0%, 100% 100%, 12px 100%)',
-      }}
+      className={`bg-paper border border-line border-l-4 ${style.border} p-4 ${
+        isReviewed ? 'opacity-60' : ''
+      }`}
     >
-      {/* the "grommet hole" of the tag */}
-      <div className="absolute left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-paper border border-ink-soft" />
-
       <div className="flex items-start justify-between gap-3 mb-2">
-        <span className={`font-data text-xs font-medium tracking-wide ${style.text}`}>
+        <span
+          className={`font-data text-[11px] font-medium tracking-wide px-2 py-0.5 ${style.tag}`}
+        >
           {style.label}
         </span>
         <time dateTime={recall.date} className="font-data text-xs text-ink-soft whitespace-nowrap">
@@ -47,7 +45,7 @@ export function RecallTag({ recall, isReviewed, onToggleReviewed }: RecallTagPro
         </time>
       </div>
 
-      <h3 className="font-display text-xl font-semibold text-ink leading-tight mb-1">
+      <h3 className="font-display text-lg font-bold text-ink leading-snug mb-1.5">
         {recall.title}
       </h3>
 
@@ -57,21 +55,21 @@ export function RecallTag({ recall, isReviewed, onToggleReviewed }: RecallTagPro
       {isClamped && (
         <button
           onClick={() => setExpanded((v) => !v)}
-          className="font-data text-xs text-ink underline underline-offset-2 mb-2 hover:text-alert"
+          className="text-xs text-primary underline underline-offset-2 mb-2 hover:text-primary-dark"
           aria-expanded={expanded}
         >
           {expanded ? 'Show less' : 'Show more'}
         </button>
       )}
 
-      <div className="flex items-center justify-between text-xs mt-2">
+      <div className="flex items-center justify-between text-xs mt-2 pt-2 border-t border-line">
         <div className="flex items-center gap-2 min-w-0">
           {recall.url ? (
             <a
               href={recall.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-data text-ink underline underline-offset-2 hover:text-alert whitespace-nowrap"
+              className="text-primary underline underline-offset-2 hover:text-primary-dark whitespace-nowrap"
             >
               {recall.source} notice ↗
             </a>
@@ -83,7 +81,7 @@ export function RecallTag({ recall, isReviewed, onToggleReviewed }: RecallTagPro
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {recall.isDistrictRelevant && (
-            <span className="font-data font-medium text-ink bg-line/40 px-2 py-0.5 rounded-sm">
+            <span className="font-data font-medium text-white bg-primary-dark px-2 py-0.5">
               IL-8 RELEVANT
             </span>
           )}
@@ -91,10 +89,10 @@ export function RecallTag({ recall, isReviewed, onToggleReviewed }: RecallTagPro
             onClick={() => onToggleReviewed(recall.id)}
             aria-pressed={isReviewed}
             title={isReviewed ? 'Mark as not reviewed' : 'Mark as reviewed'}
-            className={`font-data px-2 py-0.5 rounded-sm border transition-colors ${
+            className={`font-data px-2 py-0.5 border transition-colors ${
               isReviewed
-                ? 'bg-ink text-paper border-ink'
-                : 'bg-transparent text-ink-soft border-line hover:border-ink'
+                ? 'bg-primary-darker text-white border-primary-darker'
+                : 'bg-transparent text-ink-soft border-line hover:border-primary'
             }`}
           >
             {isReviewed ? '✓ REVIEWED' : 'MARK REVIEWED'}

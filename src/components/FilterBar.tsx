@@ -37,8 +37,8 @@ export function FilterBar({
   onHideReviewedChange,
 }: FilterBarProps) {
   return (
-    <div className="py-4 border-b border-line space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="bg-paper border border-line p-4 space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
         <label htmlFor="recall-search" className="sr-only">
           Search recalls
         </label>
@@ -48,7 +48,7 @@ export function FilterBar({
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search product, firm, or reason…"
-          className="font-data text-xs px-3 py-1.5 rounded-sm border border-line bg-white/60 text-ink placeholder:text-ink-soft/60 focus:outline-none focus:border-ink-soft w-64 max-w-full"
+          className="text-sm px-3 py-2 border border-ink-soft bg-paper text-ink placeholder:text-ink-soft/70 w-72 max-w-full"
         />
 
         <label htmlFor="severity-filter" className="sr-only">
@@ -58,7 +58,7 @@ export function FilterBar({
           id="severity-filter"
           value={severity}
           onChange={(e) => onSeverityChange(e.target.value as SeverityFilter)}
-          className="font-data text-xs px-2 py-1.5 rounded-sm border border-line bg-white/60 text-ink focus:outline-none focus:border-ink-soft"
+          className="text-sm px-2 py-2 border border-ink-soft bg-paper text-ink"
         >
           {SEVERITY_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
@@ -68,23 +68,23 @@ export function FilterBar({
         </select>
 
         <div className="ml-auto flex items-center gap-4">
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="flex items-center gap-2 cursor-pointer text-sm text-ink">
             <input
               type="checkbox"
               checked={districtOnly}
               onChange={(e) => onDistrictOnlyChange(e.target.checked)}
-              className="accent-alert"
+              className="w-4 h-4 accent-primary"
             />
-            <span className="font-data text-xs text-ink-soft">IL-8 relevant only</span>
+            IL-8 relevant only
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="flex items-center gap-2 cursor-pointer text-sm text-ink">
             <input
               type="checkbox"
               checked={hideReviewed}
               onChange={(e) => onHideReviewedChange(e.target.checked)}
-              className="accent-alert"
+              className="w-4 h-4 accent-primary"
             />
-            <span className="font-data text-xs text-ink-soft">Hide reviewed</span>
+            Hide reviewed
           </label>
         </div>
       </div>
@@ -95,10 +95,10 @@ export function FilterBar({
             key={cat}
             onClick={() => onCategoryChange(cat)}
             aria-pressed={activeCategory === cat}
-            className={`font-data text-xs px-3 py-1.5 rounded-full border transition-colors ${
+            className={`text-sm px-3 py-1.5 border transition-colors ${
               activeCategory === cat
-                ? 'bg-ink text-paper border-ink'
-                : 'bg-transparent text-ink-soft border-line hover:border-ink-soft'
+                ? 'bg-primary text-white border-primary font-semibold'
+                : 'bg-paper text-primary border-line hover:border-primary'
             }`}
           >
             {cat}

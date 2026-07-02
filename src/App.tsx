@@ -4,6 +4,7 @@ import { useReviewed } from './lib/useReviewed';
 import { exportRecallsCsv } from './lib/exportCsv';
 import { RecallTag } from './components/RecallTag';
 import { FilterBar, type SeverityFilter } from './components/FilterBar';
+import { GovBanner } from './components/GovBanner';
 
 function App() {
   const { recalls, isLoading, error, warning, lastUpdated, refresh } = useRecalls();
@@ -39,103 +40,204 @@ function App() {
   );
 
   return (
-    <div className="min-h-screen bg-paper px-6 py-8 max-w-5xl mx-auto">
-      <header className="mb-6 border-b-2 border-ink pb-4">
-        <p className="font-data text-xs text-ink-soft tracking-widest uppercase mb-1">
-          IL-8 Constituent Services · Safety Monitor
-        </p>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="font-display text-4xl font-bold text-ink leading-none">
-            Consumer Safety Dashboard
-          </h1>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => exportRecallsCsv(filtered)}
-              disabled={filtered.length === 0}
-              className="font-data text-xs px-3 py-1.5 rounded-sm border border-line text-ink-soft hover:border-ink disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              Export CSV ({filtered.length})
-            </button>
-            <button
-              onClick={refresh}
-              disabled={isLoading}
-              className="font-data text-xs px-3 py-1.5 rounded-sm border border-ink bg-ink text-paper hover:bg-ink-soft disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              {isLoading ? 'Refreshing…' : 'Refresh'}
-            </button>
+    <div className="min-h-screen flex flex-col bg-canvas">
+      <GovBanner />
+
+      {/* Site header — USWDS dark-primary band */}
+      <header className="bg-primary-darker text-white">
+        <div className="max-w-5xl mx-auto px-6 py-6">
+          <p className="font-data text-xs tracking-widest uppercase text-gold mb-2">
+            IL-8 Constituent Services · Safety Monitor
+          </p>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="font-display text-3xl font-bold leading-tight">
+                Consumer Safety Dashboard
+              </h1>
+              <p className="text-sm text-white/80 mt-2 max-w-2xl">
+                Live FDA and CPSC recall data, filtered for relevance to Illinois's 8th
+                District. District relevance is a keyword heuristic — treat it as "likely
+                relevant," not confirmed.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => exportRecallsCsv(filtered)}
+                disabled={filtered.length === 0}
+                className="text-sm font-semibold px-4 py-2 border-2 border-white text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                Export CSV ({filtered.length})
+              </button>
+              <button
+                onClick={refresh}
+                disabled={isLoading}
+                className="text-sm font-semibold px-4 py-2 bg-primary text-white hover:bg-primary-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                {isLoading ? 'Refreshing…' : 'Refresh'}
+              </button>
+            </div>
           </div>
         </div>
-        <p className="text-sm text-ink-soft mt-2">
-          Live FDA and CPSC recall data, filtered for relevance to Illinois's 8th District.
-          District relevance is a keyword heuristic — treat it as "likely relevant," not confirmed.
-        </p>
       </header>
 
-      {!isLoading && !error && (
-        <div className="flex flex-wrap gap-x-6 gap-y-1 mb-2 font-data text-xs text-ink-soft">
-          <span>{recalls.length} total recalls tracked</span>
-          <span>{districtCount} flagged as IL-8 relevant</span>
-          {lastUpdated && <span>updated {lastUpdated.toLocaleTimeString()}</span>}
-        </div>
-      )}
+      <main className="flex-1 w-full max-w-5xl mx-auto px-6 py-6">
+        {!isLoading && !error && (
+          <div className="flex flex-wrap gap-x-6 gap-y-1 mb-3 font-data text-xs text-ink-soft">
+            <span>{recalls.length} total recalls tracked</span>
+            <span>{districtCount} flagged as IL-8 relevant</span>
+            {lastUpdated && <span>updated {lastUpdated.toLocaleTimeString()}</span>}
+          </div>
+        )}
 
-      {warning && (
-        <p role="status" className="font-data text-xs text-amber border border-amber bg-amber-soft rounded-sm px-3 py-2 mb-2">
-          {warning}
-        </p>
-      )}
-
-      <FilterBar
-        categories={categories}
-        activeCategory={activeCategory}
-        onCategoryChange={setActiveCategory}
-        severity={severity}
-        onSeverityChange={setSeverity}
-        search={search}
-        onSearchChange={setSearch}
-        districtOnly={districtOnly}
-        onDistrictOnlyChange={setDistrictOnly}
-        hideReviewed={hideReviewed}
-        onHideReviewedChange={setHideReviewed}
-      />
-
-      {isLoading && (
-        <p role="status" className="font-data text-sm text-ink-soft py-12 text-center">
-          Loading recall data…
-        </p>
-      )}
-
-      {error && !isLoading && (
-        <div className="py-12 text-center">
-          <p role="alert" className="font-data text-sm text-alert mb-4">
-            Couldn't load recall data: {error}
-          </p>
-          <button
-            onClick={refresh}
-            className="font-data text-xs px-4 py-2 rounded-sm border border-ink bg-ink text-paper hover:bg-ink-soft transition-colors"
+        {warning && (
+          <div
+            role="status"
+            className="bg-amber-soft border-l-4 border-amber px-4 py-3 mb-3 text-sm text-ink"
           >
-            Try again
-          </button>
-        </div>
-      )}
+            <strong className="font-bold">Partial data. </strong>
+            {warning}
+          </div>
+        )}
 
-      {!isLoading && !error && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
-          {filtered.map((recall) => (
-            <RecallTag
-              key={recall.id}
-              recall={recall}
-              isReviewed={reviewed.has(recall.id)}
-              onToggleReviewed={toggleReviewed}
-            />
-          ))}
-          {filtered.length === 0 && (
-            <p className="font-data text-sm text-ink-soft col-span-full py-8 text-center">
-              No recalls match the current filters.
-            </p>
-          )}
+        <FilterBar
+          categories={categories}
+          activeCategory={activeCategory}
+          onCategoryChange={setActiveCategory}
+          severity={severity}
+          onSeverityChange={setSeverity}
+          search={search}
+          onSearchChange={setSearch}
+          districtOnly={districtOnly}
+          onDistrictOnlyChange={setDistrictOnly}
+          hideReviewed={hideReviewed}
+          onHideReviewedChange={setHideReviewed}
+        />
+
+        {isLoading && (
+          <p role="status" className="font-data text-sm text-ink-soft py-12 text-center">
+            Loading recall data…
+          </p>
+        )}
+
+        {error && !isLoading && (
+          <div className="py-12 text-center">
+            <div
+              role="alert"
+              className="inline-block text-left bg-alert-soft border-l-4 border-alert-border px-4 py-3 mb-4 text-sm text-ink"
+            >
+              <strong className="font-bold">Data unavailable. </strong>
+              Couldn't load recall data: {error}
+            </div>
+            <div>
+              <button
+                onClick={refresh}
+                className="text-sm font-semibold px-4 py-2 bg-primary text-white hover:bg-primary-dark transition-colors"
+              >
+                Try again
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!isLoading && !error && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+            {filtered.map((recall) => (
+              <RecallTag
+                key={recall.id}
+                recall={recall}
+                isReviewed={reviewed.has(recall.id)}
+                onToggleReviewed={toggleReviewed}
+              />
+            ))}
+            {filtered.length === 0 && (
+              <p className="font-data text-sm text-ink-soft col-span-full py-8 text-center">
+                No recalls match the current filters.
+              </p>
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* USWDS-style footer + identifier */}
+      <footer className="mt-8">
+        <div className="bg-primary-darker text-white">
+          <div className="max-w-5xl mx-auto px-6 py-6 grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm">
+            <div>
+              <h2 className="font-bold mb-2">Data sources</h2>
+              <ul className="space-y-1 text-white/80">
+                <li>
+                  <a
+                    href="https://open.fda.gov/apis/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-white"
+                  >
+                    openFDA enforcement reports
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://www.cpsc.gov/Recalls"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-white"
+                  >
+                    CPSC recalls
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://www.recalls.gov/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-white"
+                  >
+                    Recalls.gov
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h2 className="font-bold mb-2">Report an unsafe product</h2>
+              <ul className="space-y-1 text-white/80">
+                <li>
+                  <a
+                    href="https://www.saferproducts.gov/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-white"
+                  >
+                    SaferProducts.gov
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://www.fda.gov/safety/report-problem-fda"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-white"
+                  >
+                    Report a problem to FDA
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h2 className="font-bold mb-2">About this tool</h2>
+              <p className="text-white/80">
+                Internal constituent-services tool for staff triage of federal recall
+                notices affecting the 8th Congressional District of Illinois.
+              </p>
+            </div>
+          </div>
         </div>
-      )}
+        <div className="bg-[#0f2340] text-white/70">
+          <div className="max-w-5xl mx-auto px-6 py-3 text-xs">
+            Data refreshed on demand from api.fda.gov and saferproducts.gov. Severity and
+            district relevance are computed heuristics, not official designations.
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
