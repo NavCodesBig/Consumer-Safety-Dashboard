@@ -1,0 +1,27 @@
+@import url('https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  /* Color tokens — hazard-tag / safety-bulletin palette */
+  --color-paper: #F7F5F0;
+  --color-ink: #1B2A4A;
+  --color-ink-soft: #445270;
+  --color-alert: #E8622C;
+  --color-alert-soft: #FBE4D8;
+  --color-amber: #D4A017;
+  --color-amber-soft: #FAEFCF;
+  --color-sage: #5C7A5C;
+  --color-sage-soft: #E4EBE1;
+  --color-line: #D8D3C6;
+
+  /* Type tokens */
+  --font-display: 'Barlow Condensed', sans-serif;
+  --font-body: 'Public Sans', sans-serif;
+  --font-data: 'IBM Plex Mono', monospace;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+}

@@ -1,0 +1,21 @@
+// Both openFDA and CPSC return recalls in totally different shapes.
+// Rather than making every component understand two data formats,
+// we normalize both into this one shape at the fetch boundary.
+// This is a common pattern: keep messy external data shapes OUT of your UI layer.
+
+export type RecallSource = 'FDA' | 'CPSC';
+
+export type Severity = 'high' | 'medium' | 'low';
+
+export interface Recall {
+  id: string;
+  source: RecallSource;
+  title: string;
+  description: string;
+  date: string; // ISO date string
+  category: string; // e.g. "Drugs", "Food", "Toys", "Electronics"
+  severity: Severity;
+  states: string[]; // states affected, if known
+  isDistrictRelevant: boolean; // heuristic match against IL-8
+  url?: string;
+}
