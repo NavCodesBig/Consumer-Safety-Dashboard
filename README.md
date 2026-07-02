@@ -1,9 +1,12 @@
 # Consumer Safety Dashboard
 
-Live recall monitor for congressional constituent services — usable by any
-House office. Pulls current recalls from two federal sources, normalizes them
-into one feed, and flags items likely relevant to the configured
-congressional district.
+Constituent-services dashboard for any House office, with two sections:
+
+- **Recall monitor** — live FDA and CPSC recalls, normalized into one feed
+  and flagged for likely relevance to the configured congressional district.
+- **District profile** — the district's representative, ACS census
+  demographics with distribution charts, and bill-sponsorship trends from
+  the congress.gov API.
 
 ## Configuring your district
 
@@ -36,8 +39,20 @@ node scripts/gen-cities.mjs   # writes districtCities.json
   Severity maps from FDA Class I/II/III.
 - **CPSC recalls** (`saferproducts.gov/RestWebServices/Recall`) — consumer
   products. Severity is estimated from hazard keywords.
+- **Census Reporter** (`api.censusreporter.org`) — latest ACS demographics
+  per district (population, income, age, housing, education, poverty,
+  income distribution, race/ethnicity). Keyless; the Census Bureau's own
+  API now requires a registered key for every request.
+- **@unitedstates congress-legislators** (GitHub Pages) — current House
+  roster with party, terms, contact info, and portrait images. Public
+  domain, keyless.
+- **congress.gov API** (`api.congress.gov`) — sponsored/cosponsored
+  legislation counts, bills-per-year trend, and recent bills. Requires a
+  free key (https://api.congress.gov/sign-up/) that the user pastes into
+  the UI; it's stored only in localStorage and sent only to
+  api.congress.gov. Everything else works without it.
 
-Both APIs send `Access-Control-Allow-Origin: *`, so the app calls them
+All of these send `Access-Control-Allow-Origin: *`, so the app calls them
 directly from the browser — no backend or proxy required.
 
 ### CPSC API quirks (learned the hard way)

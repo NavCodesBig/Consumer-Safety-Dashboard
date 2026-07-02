@@ -9,6 +9,7 @@ import { RecallTag } from './components/RecallTag';
 import { FilterBar, type SeverityFilter } from './components/FilterBar';
 import { GovBanner } from './components/GovBanner';
 import { DistrictSettings } from './components/DistrictSettings';
+import { DistrictProfile } from './components/DistrictProfile';
 
 function App() {
   const { recalls, isLoading, error, warning, lastUpdated, refresh } = useRecalls();
@@ -20,6 +21,7 @@ function App() {
   const [districtOnly, setDistrictOnly] = useState(false);
   const [hideReviewed, setHideReviewed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [view, setView] = useState<'recalls' | 'profile'>('recalls');
 
   const label = districtLabel(config);
   const stateName = STATE_SEATS[config.state].name;
@@ -84,24 +86,53 @@ function App() {
               >
                 Change district
               </button>
-              <button
-                onClick={() => exportRecallsCsv(filtered, relevantIds, label)}
-                disabled={filtered.length === 0}
-                className="text-sm font-semibold px-4 py-2 border-2 border-white text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              >
-                Export CSV ({filtered.length})
-              </button>
-              <button
-                onClick={refresh}
-                disabled={isLoading}
-                className="text-sm font-semibold px-4 py-2 bg-primary text-white hover:bg-primary-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              >
-                {isLoading ? 'Refreshing…' : 'Refresh'}
-              </button>
+              {view === 'recalls' && (
+                <>
+                  <button
+                    onClick={() => exportRecallsCsv(filtered, relevantIds, label)}
+                    disabled={filtered.length === 0}
+                    className="text-sm font-semibold px-4 py-2 border-2 border-white text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Export CSV ({filtered.length})
+                  </button>
+                  <button
+                    onClick={refresh}
+                    disabled={isLoading}
+                    className="text-sm font-semibold px-4 py-2 bg-primary text-white hover:bg-primary-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  >
+                    {isLoading ? 'Refreshing…' : 'Refresh'}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
       </header>
+
+      {/* Section tabs */}
+      <nav aria-label="Dashboard sections" className="bg-paper border-b border-line">
+        <div className="max-w-5xl mx-auto px-6 flex gap-1">
+          {(
+            [
+              ['recalls', 'Recall monitor'],
+              ['profile', 'District profile'],
+            ] as const
+          ).map(([id, name]) => (
+            <button
+              key={id}
+              onClick={() => setView(id)}
+              aria-current={view === id ? 'page' : undefined}
+              className={`text-sm font-semibold px-4 py-3 border-b-4 transition-colors ${
+                view === id
+                  ? 'border-primary text-ink'
+                  : 'border-transparent text-ink-soft hover:text-ink hover:border-line'
+              }`}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      </nav>
 
       <main className="flex-1 w-full max-w-5xl mx-auto px-6 py-6">
         {settingsOpen && (
@@ -113,7 +144,9 @@ function App() {
           />
         )}
 
-        {!isLoading && !error && (
+        {view === 'profile' && <DistrictProfile config={config} />}
+
+        {view === 'recalls' && !isLoading && !error && (
           <div className="flex flex-wrap gap-x-6 gap-y-1 mb-3 font-data text-xs text-ink-soft">
             <span>{recalls.length} total recalls tracked</span>
             <span>{relevantIds.size} flagged as {label} relevant</span>
@@ -121,7 +154,7 @@ function App() {
           </div>
         )}
 
-        {warning && (
+        {view === 'recalls' && warning && (
           <div
             role="status"
             className="bg-amber-soft border-l-4 border-amber px-4 py-3 mb-3 text-sm text-ink"
@@ -131,28 +164,30 @@ function App() {
           </div>
         )}
 
-        <FilterBar
-          categories={categories}
-          activeCategory={activeCategory}
-          onCategoryChange={setActiveCategory}
-          severity={severity}
-          onSeverityChange={setSeverity}
-          search={search}
-          onSearchChange={setSearch}
-          districtOnly={districtOnly}
-          onDistrictOnlyChange={setDistrictOnly}
-          hideReviewed={hideReviewed}
-          onHideReviewedChange={setHideReviewed}
-          districtName={label}
-        />
+        {view === 'recalls' && (
+          <FilterBar
+            categories={categories}
+            activeCategory={activeCategory}
+            onCategoryChange={setActiveCategory}
+            severity={severity}
+            onSeverityChange={setSeverity}
+            search={search}
+            onSearchChange={setSearch}
+            districtOnly={districtOnly}
+            onDistrictOnlyChange={setDistrictOnly}
+            hideReviewed={hideReviewed}
+            onHideReviewedChange={setHideReviewed}
+            districtName={label}
+          />
+        )}
 
-        {isLoading && (
+        {view === 'recalls' && isLoading && (
           <p role="status" className="font-data text-sm text-ink-soft py-12 text-center">
             Loading recall data…
           </p>
         )}
 
-        {error && !isLoading && (
+        {view === 'recalls' && error && !isLoading && (
           <div className="py-12 text-center">
             <div
               role="alert"
@@ -172,7 +207,7 @@ function App() {
           </div>
         )}
 
-        {!isLoading && !error && (
+        {view === 'recalls' && !isLoading && !error && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
             {filtered.map((recall) => (
               <RecallTag
