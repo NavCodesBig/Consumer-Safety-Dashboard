@@ -2,14 +2,14 @@
 // is approximated two ways:
 //   1. the recall's affected state matches the configured district's state
 //      (FDA provides a recalling-firm state; CPSC doesn't), or
-//   2. the recall text mentions one of the district's configured cities/towns.
-// City lists are staff-maintained per district — no national city-to-district
-// dataset ships with the app. It's a heuristic, flagged as such in the UI.
+//   2. the recall text mentions a city/town/CDP that lies in the district.
+// City lists ship with the app, generated from the Census Bureau's 119th
+// Congress district-to-place relationship file (see scripts/gen-cities.mjs).
+// It's a heuristic, flagged as such in the UI.
 
 export interface DistrictConfig {
   state: string; // USPS abbreviation, e.g. "IL"
   district: number; // 1-based seat number; 1 for at-large/delegate seats
-  cities: string[]; // lowercase place names/keywords staff maintain
 }
 
 // House seats per state (2020-census apportionment), plus DC and the
@@ -73,34 +73,7 @@ export const STATE_SEATS: Record<string, { name: string; seats: number }> = {
   MP: { name: 'Northern Mariana Islands', seats: 1 },
 };
 
-// Starter city list for IL-8 (the district this tool was built for) so the
-// default install matches its original behavior. Other districts start with
-// an empty list that staff fill in via the settings panel.
-export const STARTER_CITIES: Record<string, string[]> = {
-  'IL-8': [
-    'schaumburg',
-    'hoffman estates',
-    'elgin',
-    'streamwood',
-    'hanover park',
-    'bartlett',
-    'roselle',
-    'bloomingdale',
-    'palatine',
-    'carol stream',
-    'norwood park',
-    'edison park',
-    'itasca',
-    'wood dale',
-    'addison',
-  ],
-};
-
-export const DEFAULT_DISTRICT: DistrictConfig = {
-  state: 'IL',
-  district: 8,
-  cities: STARTER_CITIES['IL-8'],
-};
+export const DEFAULT_DISTRICT: DistrictConfig = { state: 'IL', district: 8 };
 
 /** "IL-8", or "AK-At-Large" for single-seat states/territories. */
 export function districtLabel(config: DistrictConfig): string {
@@ -108,19 +81,38 @@ export function districtLabel(config: DistrictConfig): string {
   return seats === 1 ? `${config.state}-At-Large` : `${config.state}-${config.district}`;
 }
 
+/** Key into the bundled cities dataset ("WY-1" rather than "WY-At-Large"). */
+export function districtKey(config: DistrictConfig): string {
+  return `${config.state}-${config.district}`;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * One compiled matcher per city list. Word-boundary matching so "mesa"
+ * doesn't fire on "mesalamine" — a plain substring check over 33k Census
+ * place names produces far too many false flags.
+ */
+export function buildCityMatcher(cities: string[]): RegExp | null {
+  if (cities.length === 0) return null;
+  return new RegExp(`\\b(?:${cities.map(escapeRegExp).join('|')})\\b`, 'i');
+}
+
 export function isDistrictRelevant(
   text: string,
   states: string[],
-  config: DistrictConfig
+  config: DistrictConfig,
+  cityMatcher: RegExp | null
 ): boolean {
-  const lower = text.toLowerCase();
-  const mentionsCity = config.cities.some((city) => city && lower.includes(city));
   const mentionsState = states.some((s) => s.toUpperCase() === config.state);
-  return mentionsCity || mentionsState;
+  if (mentionsState) return true;
+  return cityMatcher !== null && cityMatcher.test(text);
 }
 
 /** Parse "TX-38" / "ak-at-large" style labels; null if invalid. */
-export function parseDistrictLabel(label: string): { state: string; district: number } | null {
+export function parseDistrictLabel(label: string): DistrictConfig | null {
   const m = label.trim().toUpperCase().match(/^([A-Z]{2})-(AT-LARGE|\d{1,2})$/);
   if (!m) return null;
   const info = STATE_SEATS[m[1]];

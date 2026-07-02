@@ -7,11 +7,27 @@ congressional district.
 
 ## Configuring your district
 
-Click **Change district** in the header, pick your state/territory and seat,
-and (optionally) paste in the cities and towns of your district. Config is
-saved in the browser and encoded in the URL (`?district=TX-38`), so a staffer
-can bookmark or share a link that opens pointed at the right district. All
-435 districts plus DC and territorial delegate seats are supported.
+Click **Change district** in the header and pick your state/territory and
+seat — that's it. Every district's cities, towns, and communities load
+automatically from bundled U.S. Census Bureau data. Config is saved in the
+browser and encoded in the URL (`?district=TX-38`), so a staffer can bookmark
+or share a link that opens pointed at the right district. All 435 districts
+plus DC and territorial delegate seats are supported.
+
+### District place data
+
+`src/data/districtCities.json` maps every district to the Census places
+(cities, towns, villages, CDPs) whose land lies in it, generated from the
+Census Bureau's 119th-Congress district-to-place relationship file by
+`scripts/gen-cities.mjs`. Boundary slivers are dropped (a place counts only
+if ≥2% of its land or ≥2 km² lies in the district), names shorter than 4
+characters are excluded, and matching is word-boundary to limit false flags.
+Regenerate after redistricting:
+
+```bash
+curl -O https://www2.census.gov/geo/docs/maps-data/data/rel2020/cd-sld/tab20_cd11920_place20_natl.txt
+node scripts/gen-cities.mjs   # writes districtCities.json
+```
 
 ## Data sources
 

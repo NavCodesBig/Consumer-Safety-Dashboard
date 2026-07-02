@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 import {
   DEFAULT_DISTRICT,
-  STARTER_CITIES,
   STATE_SEATS,
   districtLabel,
   parseDistrictLabel,
@@ -17,10 +16,7 @@ function sanitize(raw: unknown): DistrictConfig | null {
   const seats = STATE_SEATS[o.state].seats;
   const district = typeof o.district === 'number' ? o.district : NaN;
   if (!Number.isInteger(district) || district < 1 || district > seats) return null;
-  const cities = Array.isArray(o.cities)
-    ? o.cities.filter((c): c is string => typeof c === 'string').map((c) => c.toLowerCase().trim()).filter(Boolean)
-    : [];
-  return { state: o.state, district, cities };
+  return { state: o.state, district };
 }
 
 function initialConfig(): DistrictConfig {
@@ -28,19 +24,7 @@ function initialConfig(): DistrictConfig {
   const param = new URLSearchParams(window.location.search).get('district');
   if (param) {
     const parsed = parseDistrictLabel(param);
-    if (parsed) {
-      const label = districtLabel({ ...parsed, cities: [] });
-      // Reuse saved cities if the saved config is for this same district.
-      try {
-        const saved = sanitize(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
-        if (saved && saved.state === parsed.state && saved.district === parsed.district) {
-          return saved;
-        }
-      } catch {
-        // fall through to starter cities
-      }
-      return { ...parsed, cities: STARTER_CITIES[label] ?? [] };
-    }
+    if (parsed) return parsed;
   }
 
   try {

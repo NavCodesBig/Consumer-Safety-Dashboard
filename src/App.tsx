@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useRecalls } from './lib/useRecalls';
 import { useReviewed } from './lib/useReviewed';
 import { useDistrictConfig } from './lib/useDistrictConfig';
-import { districtLabel, isDistrictRelevant, STATE_SEATS } from './lib/district';
+import { useDistrictCities } from './lib/useDistrictCities';
+import { buildCityMatcher, districtLabel, isDistrictRelevant, STATE_SEATS } from './lib/district';
 import { exportRecallsCsv } from './lib/exportCsv';
 import { RecallTag } from './components/RecallTag';
 import { FilterBar, type SeverityFilter } from './components/FilterBar';
@@ -22,16 +23,18 @@ function App() {
 
   const label = districtLabel(config);
   const stateName = STATE_SEATS[config.state].name;
+  const cities = useDistrictCities(config);
 
   // Relevance is computed here (not at fetch time) so changing the district
   // re-flags the already-loaded recalls instantly, without refetching.
   const relevantIds = useMemo(() => {
+    const matcher = buildCityMatcher(cities);
     const ids = new Set<string>();
     for (const r of recalls) {
-      if (isDistrictRelevant(r.searchText, r.states, config)) ids.add(r.id);
+      if (isDistrictRelevant(r.searchText, r.states, config, matcher)) ids.add(r.id);
     }
     return ids;
-  }, [recalls, config]);
+  }, [recalls, config, cities]);
 
   // Derive the category list FROM the data rather than hardcoding it —
   // if FDA/CPSC add a new category tomorrow, this just works.
@@ -104,6 +107,7 @@ function App() {
         {settingsOpen && (
           <DistrictSettings
             config={config}
+            cities={cities}
             onChange={updateConfig}
             onClose={() => setSettingsOpen(false)}
           />
@@ -124,21 +128,6 @@ function App() {
           >
             <strong className="font-bold">Partial data. </strong>
             {warning}
-          </div>
-        )}
-
-        {!isLoading && !error && config.cities.length === 0 && (
-          <div className="bg-paper border-l-4 border-primary px-4 py-3 mb-3 text-sm text-ink">
-            <strong className="font-bold">Tip: </strong>
-            No cities configured for {label} yet — relevance currently matches on state
-            only.{' '}
-            <button
-              onClick={() => setSettingsOpen(true)}
-              className="text-primary underline underline-offset-2 hover:text-primary-dark"
-            >
-              Add your district's cities
-            </button>{' '}
-            to catch recalls that name specific towns.
           </div>
         )}
 
