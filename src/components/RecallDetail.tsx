@@ -12,6 +12,7 @@ interface RecallDetailProps {
   recall: Recall;
   isRelevant: boolean;
   districtName: string;
+  oversightTopics: string[];
   isReviewed: boolean;
   onToggleReviewed: (id: string) => void;
   note: string;
@@ -32,6 +33,7 @@ export function RecallDetail({
   recall,
   isRelevant,
   districtName,
+  oversightTopics,
   isReviewed,
   onToggleReviewed,
   note,
@@ -68,6 +70,7 @@ export function RecallDetail({
         <div className="flex items-start justify-between gap-3 mb-3">
           <span className={`font-data text-[11px] font-medium tracking-wide px-2 py-0.5 ${severityTag[recall.severity]}`}>
             {severityLabels[recall.severity]}
+            {recall.source === 'CPSC' ? ' · EST.' : ''}
           </span>
           <button
             onClick={onClose}
@@ -97,6 +100,16 @@ export function RecallDetail({
           {recall.distribution && <Field label="Distribution">{recall.distribution}</Field>}
           {recall.remedy && <Field label="Remedy">{recall.remedy}</Field>}
           {recall.contact && <Field label="Consumer contact">{recall.contact}</Field>}
+          <Field label="Severity source">
+            {recall.source === 'FDA'
+              ? 'Official FDA classification (Class I/II/III)'
+              : 'Estimated from hazard keywords — CPSC publishes no official classification'}
+          </Field>
+          {oversightTopics.length > 0 && (
+            <Field label="Oversight interest">
+              {oversightTopics.join(', ')} — potential press statement / letter candidate
+            </Field>
+          )}
           <Field label="District relevance">
             {isRelevant ? (
               <span className="font-data text-xs text-white bg-primary-dark px-2 py-0.5">

@@ -1,12 +1,16 @@
 # Consumer Safety Dashboard
 
-Constituent-services dashboard for any House office, with two sections:
+Constituent-services dashboard for any House office, with three sections:
 
 - **Recall monitor** — live FDA and CPSC recalls, normalized into one feed
   and flagged for likely relevance to the configured congressional district.
 - **District profile** — the district's representative, ACS census
   demographics with distribution charts, and bill-sponsorship trends from
   the congress.gov API.
+- **Constituent lookup** — public-facing: a constituent enters their zip
+  code and sees active recalls likely affecting products near them (the
+  zip is resolved to its congressional district(s) via the bundled Census
+  ZCTA data and matched with the same relevance heuristics staff use).
 
 ## Configuring your district
 
@@ -73,6 +77,17 @@ directly from the browser — no backend or proxy required.
   available
 - **Trend chart** — recalls per month by category (recharts), CVD-validated
   categorical palette
+- **Recall density calendar** — day-level heatmap (sequential single-hue
+  ramp) of severity-weighted recall volume for spotting seasonal clusters
+- **Oversight topic tags** — recalls matching the member's public Oversight
+  focus areas (baby/infant products, vaping, heavy metals, children's
+  products — edit `src/lib/committee.ts` per office) get an OVERSIGHT chip
+  and a dedicated filter, for spotting press-statement candidates
+- **Severity provenance badges** — FDA severity is the official Class
+  I/II/III; CPSC has no official classification, so its severity shows an
+  "EST." badge and the detail view states how it was derived
+- **Mobile staffer view** — on phones the charts and tagline collapse so
+  the priority-sorted cards load first
 - **Recall detail view** — click any title for all fields: firm, zip,
   distribution pattern, remedy, consumer contact, official notice link
 - **Staff notes** per recall (localStorage) with NOTE indicator on cards

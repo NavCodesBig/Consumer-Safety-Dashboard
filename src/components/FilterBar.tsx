@@ -18,6 +18,8 @@ interface FilterBarProps {
   districtName: string;
   sort: SortMode;
   onSortChange: (s: SortMode) => void;
+  oversightOnly: boolean;
+  onOversightOnlyChange: (v: boolean) => void;
 }
 
 const SEVERITY_OPTIONS: { value: SeverityFilter; label: string }[] = [
@@ -42,6 +44,8 @@ export function FilterBar({
   districtName,
   sort,
   onSortChange,
+  oversightOnly,
+  onOversightOnlyChange,
 }: FilterBarProps) {
   return (
     <div className="bg-paper border border-line p-4 space-y-3">
@@ -96,6 +100,15 @@ export function FilterBar({
               className="w-4 h-4 accent-primary"
             />
             {districtName} relevant only
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={oversightOnly}
+              onChange={(e) => onOversightOnlyChange(e.target.checked)}
+              className="w-4 h-4 accent-primary"
+            />
+            Oversight topics
           </label>
           <label className="flex items-center gap-2 cursor-pointer text-sm text-ink">
             <input

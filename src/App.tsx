@@ -17,7 +17,10 @@ const CategoryTrend = lazy(() =>
   import('./components/CategoryTrend').then((m) => ({ default: m.CategoryTrend }))
 );
 import { BriefSheet } from './components/BriefSheet';
+import { ConstituentLookup } from './components/ConstituentLookup';
+import { SeverityHeatmap } from './components/SeverityHeatmap';
 import { buildDigestText } from './lib/digest';
+import { matchOversightTopics } from './lib/committee';
 
 function App() {
   const { recalls, isLoading, error, warning, lastUpdated, refresh } = useRecalls();
@@ -30,8 +33,9 @@ function App() {
   const [districtOnly, setDistrictOnly] = useState(false);
   const [hideReviewed, setHideReviewed] = useState(false);
   const [sort, setSort] = useState<SortMode>('priority');
+  const [oversightOnly, setOversightOnly] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [view, setView] = useState<'recalls' | 'profile'>('recalls');
+  const [view, setView] = useState<'recalls' | 'profile' | 'lookup'>('recalls');
   const [detailId, setDetailId] = useState<string | null>(null);
   const [digestCopied, setDigestCopied] = useState(false);
 
@@ -50,6 +54,15 @@ function App() {
     return ids;
   }, [recalls, config, districtData]);
 
+  const topicsById = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const r of recalls) {
+      const topics = matchOversightTopics(r);
+      if (topics.length > 0) map.set(r.id, topics);
+    }
+    return map;
+  }, [recalls]);
+
   // Derive the category list FROM the data rather than hardcoding it —
   // if FDA/CPSC add a new category tomorrow, this just works.
   const categories = useMemo(() => {
@@ -63,6 +76,7 @@ function App() {
       if (activeCategory !== 'All' && r.category !== activeCategory) return false;
       if (severity !== 'all' && r.severity !== severity) return false;
       if (districtOnly && !relevantIds.has(r.id)) return false;
+      if (oversightOnly && !topicsById.has(r.id)) return false;
       if (hideReviewed && reviewed.has(r.id)) return false;
       if (query && !`${r.title} ${r.description}`.toLowerCase().includes(query)) return false;
       return true;
@@ -75,7 +89,7 @@ function App() {
     }
     // 'newest' keeps the fetch order, which is already date-descending
     return list;
-  }, [recalls, activeCategory, severity, districtOnly, hideReviewed, reviewed, search, relevantIds, sort]);
+  }, [recalls, activeCategory, severity, districtOnly, oversightOnly, topicsById, hideReviewed, reviewed, search, relevantIds, sort]);
 
   const detailRecall = detailId ? recalls.find((r) => r.id === detailId) : undefined;
 
@@ -96,16 +110,17 @@ function App() {
 
       {/* Site header — USWDS dark-primary band */}
       <header className="bg-primary-darker text-white">
-        <div className="max-w-5xl mx-auto px-6 py-6">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
           <p className="font-data text-xs tracking-widest uppercase text-gold mb-2">
             {label} Constituent Services · Safety Monitor
           </p>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="font-display text-3xl font-bold leading-tight">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold leading-tight">
                 Consumer Safety Dashboard
               </h1>
-              <p className="text-sm text-white/80 mt-2 max-w-2xl">
+              {/* tagline hidden on phones — get staffers to the cards fast */}
+              <p className="hidden sm:block text-sm text-white/80 mt-2 max-w-2xl">
                 Live FDA and CPSC recall data, filtered for relevance to {stateName}'s{' '}
                 {label} congressional district. District relevance is a keyword heuristic —
                 treat it as "likely relevant," not confirmed.
@@ -135,11 +150,12 @@ function App() {
 
       {/* Section tabs */}
       <nav aria-label="Dashboard sections" className="bg-paper border-b border-line">
-        <div className="max-w-5xl mx-auto px-6 flex gap-1">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto">
           {(
             [
               ['recalls', 'Recall monitor'],
               ['profile', 'District profile'],
+              ['lookup', 'Constituent lookup'],
             ] as const
           ).map(([id, name]) => (
             <button
@@ -158,7 +174,7 @@ function App() {
         </div>
       </nav>
 
-      <main className="flex-1 w-full max-w-5xl mx-auto px-6 py-6">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
         {settingsOpen && (
           <DistrictSettings
             config={config}
@@ -169,6 +185,8 @@ function App() {
         )}
 
         {view === 'profile' && <DistrictProfile config={config} />}
+
+        {view === 'lookup' && <ConstituentLookup recalls={recalls} />}
 
         {view === 'recalls' && !isLoading && !error && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
@@ -228,6 +246,8 @@ function App() {
             districtName={label}
             sort={sort}
             onSortChange={setSort}
+            oversightOnly={oversightOnly}
+            onOversightOnlyChange={setOversightOnly}
           />
         )}
 
@@ -259,9 +279,14 @@ function App() {
 
         {view === 'recalls' && !isLoading && !error && (
           <>
-            <Suspense fallback={<div className="h-56 mt-5 bg-paper border border-line" aria-hidden="true" />}>
-              <CategoryTrend recalls={recalls} />
-            </Suspense>
+            {/* charts hidden on phones — staffers checking between meetings
+                get straight to the priority-sorted cards */}
+            <div className="hidden sm:block">
+              <Suspense fallback={<div className="h-56 mt-5 bg-paper border border-line" aria-hidden="true" />}>
+                <CategoryTrend recalls={recalls} />
+              </Suspense>
+            </div>
+            <SeverityHeatmap recalls={recalls} />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
               {filtered.map((recall) => (
                 <RecallTag
@@ -273,6 +298,7 @@ function App() {
                   districtName={label}
                   hasNote={Boolean(notes[recall.id])}
                   onOpenDetail={setDetailId}
+                  oversightTopics={topicsById.get(recall.id) ?? []}
                 />
               ))}
               {filtered.length === 0 && (
@@ -371,6 +397,7 @@ function App() {
           recall={detailRecall}
           isRelevant={relevantIds.has(detailRecall.id)}
           districtName={label}
+          oversightTopics={topicsById.get(detailRecall.id) ?? []}
           isReviewed={reviewed.has(detailRecall.id)}
           onToggleReviewed={toggleReviewed}
           note={notes[detailRecall.id] ?? ''}

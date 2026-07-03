@@ -14,7 +14,17 @@ interface CpscResult {
   Hazards?: CpscHazard[];
   ConsumerContact?: string;
   Remedies?: { Name: string }[];
+  RemedyOptions?: { Option: string }[];
   SoldAtLabel?: string;
+}
+
+// Some records carry prose in Remedies[], others only the short
+// RemedyOptions[] ("Refund", "Repair") — take whichever exists.
+function extractRemedy(r: CpscResult): string | undefined {
+  const remedies = r.Remedies?.map((x) => x.Name).filter(Boolean) ?? [];
+  const options = r.RemedyOptions?.map((x) => x.Option).filter(Boolean) ?? [];
+  const text = (remedies.length ? remedies : options).join(', ');
+  return text ? stripHtml(text) : undefined;
 }
 
 // CPSC doesn't give a clean severity classification like FDA does.
@@ -112,7 +122,7 @@ export async function fetchCpscRecalls(limit = 200): Promise<Recall[]> {
         searchText: `${title} ${description} ${r.SoldAtLabel ?? ''}`,
         url: safeCpscUrl(r.URL),
         contact: r.ConsumerContact ? stripHtml(r.ConsumerContact) : undefined,
-        remedy: r.Remedies?.length ? stripHtml(r.Remedies.map((x) => x.Name).join(', ')) : undefined,
+        remedy: extractRemedy(r),
       };
     });
 }

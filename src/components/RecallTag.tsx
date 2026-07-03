@@ -23,6 +23,7 @@ interface RecallTagProps {
   districtName: string;
   hasNote: boolean;
   onOpenDetail: (id: string) => void;
+  oversightTopics: string[];
 }
 
 export function RecallTag({
@@ -33,6 +34,7 @@ export function RecallTag({
   districtName,
   hasNote,
   onOpenDetail,
+  oversightTopics,
 }: RecallTagProps) {
   const style = severityStyles[recall.severity];
   const [expanded, setExpanded] = useState(false);
@@ -47,10 +49,26 @@ export function RecallTag({
       }`}
     >
       <div className="flex items-start justify-between gap-3 mb-2">
-        <span
-          className={`font-data text-[11px] font-medium tracking-wide px-2 py-0.5 ${style.tag}`}
-        >
-          {style.label}
+        <span className="flex items-center gap-1.5 flex-wrap">
+          <span
+            className={`font-data text-[11px] font-medium tracking-wide px-2 py-0.5 ${style.tag}`}
+            title={
+              recall.source === 'FDA'
+                ? 'Official FDA classification (Class I/II/III)'
+                : 'Severity estimated from hazard keywords — CPSC publishes no official classification'
+            }
+          >
+            {style.label}
+            {recall.source === 'CPSC' ? ' · EST.' : ''}
+          </span>
+          {oversightTopics.length > 0 && (
+            <span
+              className="font-data text-[10px] text-primary-dark border border-primary-dark px-1.5 py-0.5"
+              title={`Matches Oversight interest: ${oversightTopics.join(', ')}`}
+            >
+              OVERSIGHT: {oversightTopics[0].toUpperCase()}
+            </span>
+          )}
         </span>
         <time dateTime={recall.date} className="font-data text-xs text-ink-soft whitespace-nowrap">
           {formatDate(recall.date)}
