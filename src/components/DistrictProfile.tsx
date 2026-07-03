@@ -3,8 +3,9 @@ import type { DistrictConfig } from '../lib/district';
 import { districtLabel } from '../lib/district';
 import { fetchCensusProfile, type CensusProfile } from '../lib/fetchCensusProfile';
 import { fetchMember, type Member } from '../lib/fetchMember';
-import { fetchLegislation, type LegislationSummary } from '../lib/fetchLegislation';
+import { fetchLegislation, type CongressAccess, type LegislationSummary } from '../lib/fetchLegislation';
 import { useCongressKey } from '../lib/useCongressKey';
+import { getBackendHealth } from '../lib/backend';
 import { StatTile, VBarChart, ShareBars } from './charts';
 
 const fmtInt = new Intl.NumberFormat('en-US');
@@ -37,6 +38,16 @@ export function DistrictProfile({ config }: { config: DistrictConfig }) {
   const [legError, setLegError] = useState<string | null>(null);
   const [legLoading, setLegLoading] = useState(false);
   const [keyDraft, setKeyDraft] = useState(apiKey);
+  // null while probing; true when the backend proxy holds the key
+  const [serverHasKey, setServerHasKey] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getBackendHealth().then((h) => {
+      if (!cancelled) setServerHasKey(h.available && h.congressKey);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,7 +70,9 @@ export function DistrictProfile({ config }: { config: DistrictConfig }) {
 
   const bioguideId = member !== 'loading' && member ? member.bioguideId : null;
   useEffect(() => {
-    if (!bioguideId || !apiKey) {
+    const access: CongressAccess | null =
+      serverHasKey === true ? { mode: 'proxy' } : apiKey ? { mode: 'direct', apiKey } : null;
+    if (!bioguideId || serverHasKey === null || !access) {
       setLegislation(null);
       setLegError(null);
       return;
@@ -67,12 +80,12 @@ export function DistrictProfile({ config }: { config: DistrictConfig }) {
     let cancelled = false;
     setLegLoading(true);
     setLegError(null);
-    fetchLegislation(bioguideId, apiKey)
+    fetchLegislation(bioguideId, access)
       .then((l) => { if (!cancelled) setLegislation(l); })
       .catch((e) => { if (!cancelled) setLegError(e instanceof Error ? e.message : 'Failed to load legislation'); })
       .finally(() => { if (!cancelled) setLegLoading(false); });
     return () => { cancelled = true; };
-  }, [bioguideId, apiKey]);
+  }, [bioguideId, apiKey, serverHasKey]);
 
   return (
     <div className="space-y-4">
@@ -175,7 +188,7 @@ export function DistrictProfile({ config }: { config: DistrictConfig }) {
 
       {/* Legislation */}
       <SectionCard title="Sponsored legislation" note="Source: congress.gov API">
-        {!apiKey && (
+        {serverHasKey === false && !apiKey && (
           <div className="text-sm text-ink space-y-2 max-w-xl">
             <p>
               Bill sponsorship data comes from the official congress.gov API, which requires
@@ -194,7 +207,7 @@ export function DistrictProfile({ config }: { config: DistrictConfig }) {
           </div>
         )}
 
-        <form
+        {serverHasKey === false && <form
           className="flex flex-wrap items-center gap-2 mt-2 mb-3"
           onSubmit={(e) => {
             e.preventDefault();
@@ -228,7 +241,7 @@ export function DistrictProfile({ config }: { config: DistrictConfig }) {
               Remove key
             </button>
           )}
-        </form>
+        </form>}
 
         {legLoading && <p className="font-data text-sm text-ink-soft">Loading legislation…</p>}
         {legError && <p className="text-sm text-alert">{legError}</p>}

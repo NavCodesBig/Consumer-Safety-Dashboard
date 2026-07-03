@@ -1,0 +1,16 @@
+# Cloudflare Pages configuration.
+#
+# Deploy:
+#   1. npx wrangler login
+#   2. npm run build
+#   3. npx wrangler pages deploy dist
+#   4. Set the congress.gov key as an encrypted secret (Pages project →
+#      Settings → Environment variables → CONGRESS_API_KEY), or:
+#        npx wrangler pages secret put CONGRESS_API_KEY
+#
+# Local backend dev:
+#   npm run preview:cf     (builds, then serves dist + functions locally)
+#   Put CONGRESS_API_KEY=... in .dev.vars (gitignored) to test proxy mode.
+name = "consumer-safety-dashboard"
+compatibility_date = "2026-06-01"
+pages_build_output_dir = "dist"

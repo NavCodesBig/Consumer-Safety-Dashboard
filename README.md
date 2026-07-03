@@ -117,11 +117,52 @@ flags a recall when any of these hit:
 
 It's a heuristic — the UI labels it "likely relevant."
 
+## Backend (optional, recommended for real deployments)
+
+The app ships with a thin backend as Cloudflare Pages Functions in
+[functions/](functions/). It's optional — served as pure static files the
+app detects the missing backend (via `/api/health`) and falls back to
+calling the public APIs directly from the browser.
+
+With the backend:
+
+- `/api/congress/*` — authenticated proxy to api.congress.gov. The key
+  lives server-side as an encrypted secret (`CONGRESS_API_KEY`) and never
+  reaches the browser; one key serves every user with no signup step. A
+  strict route allowlist (only the member-legislation endpoints the app
+  uses) prevents open-proxy abuse. Responses cached 1 hour.
+- `/api/fda/{drug|food|device}` and `/api/cpsc` — cached (30 min) proxies
+  for the recall sources. The CPSC endpoint absorbs that API's quirks
+  (date-window requirements, sentinel error records, narrow-window retry)
+  server-side, so every visitor gets the retry logic and a warm cache.
+- `/api/health` — tells the client which mode it's in; when the server
+  holds a congress.gov key the key-input UI disappears entirely.
+
+### Deploy (Cloudflare Pages, free tier)
+
+```bash
+npx wrangler login
+npm run deploy                                  # builds + wrangler pages deploy dist
+npx wrangler pages secret put CONGRESS_API_KEY  # paste your api.congress.gov key
+```
+
+Or connect the repo in the Cloudflare dashboard (build command
+`npm run build`, output `dist`) and set `CONGRESS_API_KEY` as an encrypted
+environment variable — functions deploy automatically from `functions/`.
+
+### Local backend dev
+
+```bash
+npm run preview:cf         # build + serve dist with functions locally
+# optional: echo "CONGRESS_API_KEY=..." > .dev.vars   (gitignored)
+```
+
 ## Development
 
 ```bash
 npm install
-npm run dev      # local dev server
-npm run lint     # oxlint
-npm run build    # typecheck + production build
+npm run dev                  # vite dev server (static mode, direct API calls)
+npm run lint                 # oxlint
+npm run build                # typecheck + production build
+npm run typecheck:functions  # typecheck the Pages Functions
 ```

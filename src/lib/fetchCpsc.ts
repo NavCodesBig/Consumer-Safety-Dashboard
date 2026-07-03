@@ -1,4 +1,5 @@
 import type { Recall } from '../types/recall';
+import { getBackendHealth } from './backend';
 
 interface CpscHazard {
   Name: string;
@@ -95,12 +96,23 @@ async function fetchCpscWindow(months: number): Promise<CpscResult[]> {
 }
 
 export async function fetchCpscRecalls(limit = 200): Promise<Recall[]> {
-  let data = await fetchCpscWindow(6);
-  if (isErrorSentinel(data)) {
-    // Backend hiccup on the wide window — retry once with a narrower one
-    // before declaring the source down.
-    data = await fetchCpscWindow(3);
-    if (isErrorSentinel(data)) throw new Error('CPSC API reported an internal error');
+  const backend = await getBackendHealth();
+  let data: CpscResult[];
+  if (backend.available) {
+    // The proxy handles the window/retry/sentinel quirks server-side and
+    // serves a cached copy.
+    const res = await fetch('/api/cpsc');
+    if (!res.ok) throw new Error(`CPSC proxy returned ${res.status}`);
+    data = await res.json();
+    if (!Array.isArray(data)) throw new Error('CPSC proxy returned unexpected data');
+  } else {
+    data = await fetchCpscWindow(6);
+    if (isErrorSentinel(data)) {
+      // Backend hiccup on the wide window — retry once with a narrower one
+      // before declaring the source down.
+      data = await fetchCpscWindow(3);
+      if (isErrorSentinel(data)) throw new Error('CPSC API reported an internal error');
+    }
   }
 
   return data

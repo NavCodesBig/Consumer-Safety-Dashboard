@@ -1,11 +1,13 @@
 import type { Recall } from '../types/recall';
+import { getBackendHealth } from './backend';
 
 // openFDA splits recalls across three separate endpoints by product type.
-// We hit all three in parallel and merge results.
+// We hit all three in parallel and merge results. When the Pages Functions
+// backend is present its cached proxy is used instead of api.fda.gov.
 const FDA_ENDPOINTS = [
-  { url: 'https://api.fda.gov/drug/enforcement.json', category: 'Drugs' },
-  { url: 'https://api.fda.gov/food/enforcement.json', category: 'Food' },
-  { url: 'https://api.fda.gov/device/enforcement.json', category: 'Medical Devices' },
+  { kind: 'drug', category: 'Drugs' },
+  { kind: 'food', category: 'Food' },
+  { kind: 'device', category: 'Medical Devices' },
 ];
 
 // openFDA's "classification" field is Class I/II/III — Class I means
@@ -39,9 +41,13 @@ function toIsoDate(dateStr: string | undefined): string {
 }
 
 export async function fetchFdaRecalls(limit = 100): Promise<Recall[]> {
+  const backend = await getBackendHealth();
   const settled = await Promise.allSettled(
     FDA_ENDPOINTS.map(async (endpoint) => {
-      const res = await fetch(`${endpoint.url}?limit=${limit}&sort=recall_initiation_date:desc`);
+      const url = backend.available
+        ? `/api/fda/${endpoint.kind}?limit=${limit}`
+        : `https://api.fda.gov/${endpoint.kind}/enforcement.json?limit=${limit}&sort=recall_initiation_date:desc`;
+      const res = await fetch(url);
       // openFDA returns 404 when a query has zero results — that's an empty
       // category, not a failure.
       if (res.status === 404) return [];

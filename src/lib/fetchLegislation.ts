@@ -40,24 +40,40 @@ function billWebUrl(congress: number, type: string, number: string): string | un
   return `https://www.congress.gov/bill/${congress}th-congress/${slug}/${number}`;
 }
 
-async function congressGet(path: string, apiKey: string, params = ''): Promise<Response> {
+/**
+ * How to reach congress.gov: 'proxy' goes through the app's own backend
+ * (server-held key, cached); 'direct' uses a user-supplied key from the
+ * browser (pure-static deployments).
+ */
+export type CongressAccess = { mode: 'proxy' } | { mode: 'direct'; apiKey: string };
+
+function congressGet(access: CongressAccess, path: string, limit: number): Promise<Response> {
+  if (access.mode === 'proxy') {
+    return fetch(`/api/congress/${path}?limit=${limit}`);
+  }
   return fetch(
-    `https://api.congress.gov/v3/${path}?format=json${params}&api_key=${encodeURIComponent(apiKey)}`
+    `https://api.congress.gov/v3/${path}?format=json&limit=${limit}&api_key=${encodeURIComponent(access.apiKey)}`
   );
 }
 
 export async function fetchLegislation(
   bioguideId: string,
-  apiKey: string
+  access: CongressAccess
 ): Promise<LegislationSummary> {
   if (!/^[A-Z][0-9]{6}$/.test(bioguideId)) throw new Error('Invalid member ID');
 
   const [sponsoredRes, cosponsoredRes] = await Promise.all([
-    congressGet(`member/${bioguideId}/sponsored-legislation`, apiKey, '&limit=250'),
-    congressGet(`member/${bioguideId}/cosponsored-legislation`, apiKey, '&limit=1'),
+    congressGet(access, `member/${bioguideId}/sponsored-legislation`, 250),
+    congressGet(access, `member/${bioguideId}/cosponsored-legislation`, 1),
   ]);
 
-  if (sponsoredRes.status === 403) throw new Error('API key was rejected — check it and try again');
+  if (sponsoredRes.status === 403) {
+    throw new Error(
+      access.mode === 'proxy'
+        ? "congress.gov rejected the server's API key"
+        : 'API key was rejected — check it and try again'
+    );
+  }
   if (!sponsoredRes.ok) throw new Error(`congress.gov returned ${sponsoredRes.status}`);
   const sponsored = await sponsoredRes.json();
   const cosponsored = cosponsoredRes.ok ? await cosponsoredRes.json() : null;
