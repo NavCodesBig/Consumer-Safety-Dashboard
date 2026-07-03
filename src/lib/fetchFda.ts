@@ -24,7 +24,10 @@ interface FdaResult {
   recall_initiation_date?: string; // format: YYYYMMDD
   classification?: string;
   state?: string;
+  city?: string;
+  postal_code?: string;
   recalling_firm?: string;
+  distribution_pattern?: string;
 }
 
 // All openFDA fields are optional in practice — records with missing dates
@@ -35,7 +38,7 @@ function toIsoDate(dateStr: string | undefined): string {
   return `${dateStr.slice(0, 4)}-${dateStr.slice(4, 6)}-${dateStr.slice(6, 8)}`;
 }
 
-export async function fetchFdaRecalls(limit = 20): Promise<Recall[]> {
+export async function fetchFdaRecalls(limit = 100): Promise<Recall[]> {
   const settled = await Promise.allSettled(
     FDA_ENDPOINTS.map(async (endpoint) => {
       const res = await fetch(`${endpoint.url}?limit=${limit}&sort=recall_initiation_date:desc`);
@@ -48,7 +51,10 @@ export async function fetchFdaRecalls(limit = 20): Promise<Recall[]> {
 
       return results.map((r, i): Recall => {
         const states = r.state ? [r.state] : [];
-        const searchText = `${r.product_description ?? ''} ${r.reason_for_recall ?? ''} ${r.recalling_firm ?? ''}`;
+        // distribution_pattern often names states/cities the product reached
+        // ("Distributed in IL, WI and via mail order") — prime material for
+        // district matching even when the firm is out of state.
+        const searchText = `${r.product_description ?? ''} ${r.reason_for_recall ?? ''} ${r.recalling_firm ?? ''} ${r.city ?? ''} ${r.distribution_pattern ?? ''}`;
         return {
           id: `fda-${r.recall_number ?? `${endpoint.category}-${i}`}`,
           source: 'FDA',
@@ -59,6 +65,9 @@ export async function fetchFdaRecalls(limit = 20): Promise<Recall[]> {
           severity: mapClassification(r.classification ?? ''),
           states,
           searchText,
+          firm: r.recalling_firm,
+          zip: r.postal_code?.slice(0, 5),
+          distribution: r.distribution_pattern,
         };
       });
     })

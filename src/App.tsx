@@ -1,42 +1,54 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useRecalls } from './lib/useRecalls';
 import { useReviewed } from './lib/useReviewed';
+import { useNotes } from './lib/useNotes';
 import { useDistrictConfig } from './lib/useDistrictConfig';
-import { useDistrictCities } from './lib/useDistrictCities';
-import { buildCityMatcher, districtLabel, isDistrictRelevant, STATE_SEATS } from './lib/district';
+import { useDistrictData } from './lib/useDistrictCities';
+import { buildRelevanceChecker, districtLabel, priorityScore, STATE_SEATS } from './lib/district';
 import { exportRecallsCsv } from './lib/exportCsv';
 import { RecallTag } from './components/RecallTag';
-import { FilterBar, type SeverityFilter } from './components/FilterBar';
+import { RecallDetail } from './components/RecallDetail';
+import { FilterBar, type SeverityFilter, type SortMode } from './components/FilterBar';
 import { GovBanner } from './components/GovBanner';
 import { DistrictSettings } from './components/DistrictSettings';
 import { DistrictProfile } from './components/DistrictProfile';
+// recharts is heavy (~110 KB gzip) — split it out so the initial load stays lean
+const CategoryTrend = lazy(() =>
+  import('./components/CategoryTrend').then((m) => ({ default: m.CategoryTrend }))
+);
+import { BriefSheet } from './components/BriefSheet';
+import { buildDigestText } from './lib/digest';
 
 function App() {
   const { recalls, isLoading, error, warning, lastUpdated, refresh } = useRecalls();
   const { reviewed, toggleReviewed } = useReviewed();
+  const { notes, setNote } = useNotes();
   const { config, updateConfig } = useDistrictConfig();
   const [activeCategory, setActiveCategory] = useState('All');
   const [severity, setSeverity] = useState<SeverityFilter>('all');
   const [search, setSearch] = useState('');
   const [districtOnly, setDistrictOnly] = useState(false);
   const [hideReviewed, setHideReviewed] = useState(false);
+  const [sort, setSort] = useState<SortMode>('priority');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [view, setView] = useState<'recalls' | 'profile'>('recalls');
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [digestCopied, setDigestCopied] = useState(false);
 
   const label = districtLabel(config);
   const stateName = STATE_SEATS[config.state].name;
-  const cities = useDistrictCities(config);
+  const districtData = useDistrictData(config);
 
   // Relevance is computed here (not at fetch time) so changing the district
   // re-flags the already-loaded recalls instantly, without refetching.
   const relevantIds = useMemo(() => {
-    const matcher = buildCityMatcher(cities);
+    const isRelevant = buildRelevanceChecker(config, districtData.cities, districtData.zips);
     const ids = new Set<string>();
     for (const r of recalls) {
-      if (isDistrictRelevant(r.searchText, r.states, config, matcher)) ids.add(r.id);
+      if (isRelevant(r)) ids.add(r.id);
     }
     return ids;
-  }, [recalls, config, cities]);
+  }, [recalls, config, districtData]);
 
   // Derive the category list FROM the data rather than hardcoding it —
   // if FDA/CPSC add a new category tomorrow, this just works.
@@ -47,7 +59,7 @@ function App() {
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return recalls.filter((r) => {
+    const list = recalls.filter((r) => {
       if (activeCategory !== 'All' && r.category !== activeCategory) return false;
       if (severity !== 'all' && r.severity !== severity) return false;
       if (districtOnly && !relevantIds.has(r.id)) return false;
@@ -55,10 +67,31 @@ function App() {
       if (query && !`${r.title} ${r.description}`.toLowerCase().includes(query)) return false;
       return true;
     });
-  }, [recalls, activeCategory, severity, districtOnly, hideReviewed, reviewed, search, relevantIds]);
+    if (sort === 'priority') {
+      list.sort((a, b) => {
+        const diff = priorityScore(b, relevantIds.has(b.id)) - priorityScore(a, relevantIds.has(a.id));
+        return diff !== 0 ? diff : b.date.localeCompare(a.date);
+      });
+    }
+    // 'newest' keeps the fetch order, which is already date-descending
+    return list;
+  }, [recalls, activeCategory, severity, districtOnly, hideReviewed, reviewed, search, relevantIds, sort]);
+
+  const detailRecall = detailId ? recalls.find((r) => r.id === detailId) : undefined;
+
+  const copyDigest = async () => {
+    try {
+      await navigator.clipboard.writeText(buildDigestText(filtered, relevantIds, label));
+      setDigestCopied(true);
+      setTimeout(() => setDigestCopied(false), 2000);
+    } catch {
+      // clipboard blocked — no-op, button just won't confirm
+    }
+  };
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas">
+    <>
+    <div className="min-h-screen flex flex-col bg-canvas print:hidden">
       <GovBanner />
 
       {/* Site header — USWDS dark-primary band */}
@@ -87,22 +120,13 @@ function App() {
                 Change district
               </button>
               {view === 'recalls' && (
-                <>
-                  <button
-                    onClick={() => exportRecallsCsv(filtered, relevantIds, label)}
-                    disabled={filtered.length === 0}
-                    className="text-sm font-semibold px-4 py-2 border-2 border-white text-white hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    Export CSV ({filtered.length})
-                  </button>
-                  <button
-                    onClick={refresh}
-                    disabled={isLoading}
-                    className="text-sm font-semibold px-4 py-2 bg-primary text-white hover:bg-primary-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    {isLoading ? 'Refreshing…' : 'Refresh'}
-                  </button>
-                </>
+                <button
+                  onClick={refresh}
+                  disabled={isLoading}
+                  className="text-sm font-semibold px-4 py-2 bg-primary text-white hover:bg-primary-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  {isLoading ? 'Refreshing…' : 'Refresh'}
+                </button>
               )}
             </div>
           </div>
@@ -138,7 +162,7 @@ function App() {
         {settingsOpen && (
           <DistrictSettings
             config={config}
-            cities={cities}
+            cities={districtData.cities}
             onChange={updateConfig}
             onClose={() => setSettingsOpen(false)}
           />
@@ -147,10 +171,34 @@ function App() {
         {view === 'profile' && <DistrictProfile config={config} />}
 
         {view === 'recalls' && !isLoading && !error && (
-          <div className="flex flex-wrap gap-x-6 gap-y-1 mb-3 font-data text-xs text-ink-soft">
-            <span>{recalls.length} total recalls tracked</span>
-            <span>{relevantIds.size} flagged as {label} relevant</span>
-            {lastUpdated && <span>updated {lastUpdated.toLocaleTimeString()}</span>}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3">
+            <div className="flex flex-wrap gap-x-6 gap-y-1 font-data text-xs text-ink-soft">
+              <span>{recalls.length} total recalls tracked</span>
+              <span>{relevantIds.size} flagged as {label} relevant</span>
+              {lastUpdated && <span>updated {lastUpdated.toLocaleTimeString()}</span>}
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                onClick={copyDigest}
+                className="font-data text-xs px-3 py-1.5 border border-line text-ink-soft hover:border-primary hover:text-ink transition-colors"
+              >
+                {digestCopied ? '✓ Copied' : 'Copy digest'}
+              </button>
+              <button
+                onClick={() => exportRecallsCsv(filtered, relevantIds, label)}
+                disabled={filtered.length === 0}
+                className="font-data text-xs px-3 py-1.5 border border-line text-ink-soft hover:border-primary hover:text-ink disabled:opacity-40 transition-colors"
+              >
+                Export CSV ({filtered.length})
+              </button>
+              <button
+                onClick={() => window.print()}
+                disabled={filtered.length === 0}
+                className="font-data text-xs px-3 py-1.5 border border-primary bg-primary text-white hover:bg-primary-dark disabled:opacity-40 transition-colors"
+              >
+                Print brief (PDF)
+              </button>
+            </div>
           </div>
         )}
 
@@ -178,6 +226,8 @@ function App() {
             hideReviewed={hideReviewed}
             onHideReviewedChange={setHideReviewed}
             districtName={label}
+            sort={sort}
+            onSortChange={setSort}
           />
         )}
 
@@ -208,23 +258,30 @@ function App() {
         )}
 
         {view === 'recalls' && !isLoading && !error && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
-            {filtered.map((recall) => (
-              <RecallTag
-                key={recall.id}
-                recall={recall}
-                isReviewed={reviewed.has(recall.id)}
-                onToggleReviewed={toggleReviewed}
-                isDistrictRelevant={relevantIds.has(recall.id)}
-                districtName={label}
-              />
-            ))}
-            {filtered.length === 0 && (
-              <p className="font-data text-sm text-ink-soft col-span-full py-8 text-center">
-                No recalls match the current filters.
-              </p>
-            )}
-          </div>
+          <>
+            <Suspense fallback={<div className="h-56 mt-5 bg-paper border border-line" aria-hidden="true" />}>
+              <CategoryTrend recalls={recalls} />
+            </Suspense>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+              {filtered.map((recall) => (
+                <RecallTag
+                  key={recall.id}
+                  recall={recall}
+                  isReviewed={reviewed.has(recall.id)}
+                  onToggleReviewed={toggleReviewed}
+                  isDistrictRelevant={relevantIds.has(recall.id)}
+                  districtName={label}
+                  hasNote={Boolean(notes[recall.id])}
+                  onOpenDetail={setDetailId}
+                />
+              ))}
+              {filtered.length === 0 && (
+                <p className="font-data text-sm text-ink-soft col-span-full py-8 text-center">
+                  No recalls match the current filters.
+                </p>
+              )}
+            </div>
+          </>
         )}
       </main>
 
@@ -308,7 +365,30 @@ function App() {
           </div>
         </div>
       </footer>
+
+      {detailRecall && (
+        <RecallDetail
+          recall={detailRecall}
+          isRelevant={relevantIds.has(detailRecall.id)}
+          districtName={label}
+          isReviewed={reviewed.has(detailRecall.id)}
+          onToggleReviewed={toggleReviewed}
+          note={notes[detailRecall.id] ?? ''}
+          onSaveNote={setNote}
+          onClose={() => setDetailId(null)}
+        />
+      )}
     </div>
+
+    <BriefSheet
+      recalls={filtered}
+      relevantIds={relevantIds}
+      notes={notes}
+      districtName={label}
+      stateName={stateName}
+      filterSummary={`Filters: ${activeCategory} category, ${severity} severity${districtOnly ? `, ${label}-relevant only` : ''}${search.trim() ? `, search "${search.trim()}"` : ''}`}
+    />
+    </>
   );
 }
 

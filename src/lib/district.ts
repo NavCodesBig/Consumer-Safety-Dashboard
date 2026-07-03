@@ -100,15 +100,48 @@ export function buildCityMatcher(cities: string[]): RegExp | null {
   return new RegExp(`\\b(?:${cities.map(escapeRegExp).join('|')})\\b`, 'i');
 }
 
-export function isDistrictRelevant(
-  text: string,
-  states: string[],
+interface RelevanceInput {
+  searchText: string;
+  states: string[];
+  zip?: string;
+  severity: 'high' | 'medium' | 'low';
+}
+
+/**
+ * Compiles a relevance checker for one district. A recall is flagged when:
+ *  - an affected state matches the district's state, or
+ *  - its text mentions a place in the district (word-boundary match), or
+ *  - the recalling firm's zip, or any 5-digit zip appearing in the text
+ *    (e.g. in FDA distribution patterns), lies in the district.
+ */
+export function buildRelevanceChecker(
   config: DistrictConfig,
-  cityMatcher: RegExp | null
-): boolean {
-  const mentionsState = states.some((s) => s.toUpperCase() === config.state);
-  if (mentionsState) return true;
-  return cityMatcher !== null && cityMatcher.test(text);
+  cities: string[],
+  zips: string[]
+): (r: RelevanceInput) => boolean {
+  const cityMatcher = buildCityMatcher(cities);
+  const zipSet = new Set(zips);
+  return (r) => {
+    if (r.states.some((s) => s.toUpperCase() === config.state)) return true;
+    if (r.zip && zipSet.has(r.zip)) return true;
+    if (zipSet.size > 0) {
+      for (const m of r.searchText.matchAll(/\b(\d{5})\b/g)) {
+        if (zipSet.has(m[1])) return true;
+      }
+    }
+    return cityMatcher !== null && cityMatcher.test(r.searchText);
+  };
+}
+
+const SEVERITY_WEIGHT = { high: 3, medium: 2, low: 1 } as const;
+
+/**
+ * Severity-weighted district score: district-relevant recalls outrank
+ * non-relevant ones, and severity breaks ties — so "high severity AND in
+ * the district" always sorts to the top. Date is the final tiebreak.
+ */
+export function priorityScore(r: RelevanceInput, isRelevant: boolean): number {
+  return (isRelevant ? 4 : 0) + SEVERITY_WEIGHT[r.severity];
 }
 
 /** Parse "TX-38" / "ak-at-large" style labels; null if invalid. */

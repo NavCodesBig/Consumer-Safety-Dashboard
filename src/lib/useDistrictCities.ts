@@ -1,35 +1,45 @@
 import { useEffect, useState } from 'react';
 import { districtKey, type DistrictConfig } from './district';
 
-type CitiesDataset = Record<string, string[]>;
+type Dataset = Record<string, string[]>;
 
-// The full dataset is ~400 KB of Census place names for all 441 districts —
-// dynamic import keeps it out of the main bundle and loads it once.
-let datasetPromise: Promise<CitiesDataset> | null = null;
-function loadDataset(): Promise<CitiesDataset> {
-  datasetPromise ??= import('../data/districtCities.json').then(
-    (m) => m.default as CitiesDataset
-  );
+export interface DistrictData {
+  cities: string[];
+  zips: string[];
+}
+
+// The full datasets (~700 KB of Census place names + ZCTAs for all 441
+// districts) are dynamically imported so they stay out of the main bundle
+// and load once, on demand.
+let datasetPromise: Promise<{ cities: Dataset; zips: Dataset }> | null = null;
+function loadDatasets() {
+  datasetPromise ??= Promise.all([
+    import('../data/districtCities.json'),
+    import('../data/districtZips.json'),
+  ]).then(([c, z]) => ({ cities: c.default as Dataset, zips: z.default as Dataset }));
   return datasetPromise;
 }
 
+const EMPTY: DistrictData = { cities: [], zips: [] };
+
 /**
- * Cities/towns/CDPs lying in the configured district, from the bundled
- * Census 119th-Congress relationship data. Empty while loading.
+ * Cities/towns/CDPs and zip codes lying in the configured district, from
+ * bundled Census 119th-Congress relationship data. Empty while loading.
  */
-export function useDistrictCities(config: DistrictConfig): string[] {
-  const [cities, setCities] = useState<string[]>([]);
+export function useDistrictData(config: DistrictConfig): DistrictData {
+  const [data, setData] = useState<DistrictData>(EMPTY);
   const key = districtKey(config);
 
   useEffect(() => {
     let cancelled = false;
-    loadDataset().then((data) => {
-      if (!cancelled) setCities(data[key] ?? []);
+    setData(EMPTY);
+    loadDatasets().then((d) => {
+      if (!cancelled) setData({ cities: d.cities[key] ?? [], zips: d.zips[key] ?? [] });
     });
     return () => {
       cancelled = true;
     };
   }, [key]);
 
-  return cities;
+  return data;
 }

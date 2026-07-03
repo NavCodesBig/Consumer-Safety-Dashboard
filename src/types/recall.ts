@@ -18,4 +18,9 @@ export interface Recall {
   states: string[]; // states affected, if known
   searchText: string; // combined text used for district-relevance matching
   url?: string;
+  firm?: string; // recalling firm (FDA)
+  zip?: string; // recalling firm zip (FDA)
+  distribution?: string; // distribution pattern (FDA)
+  contact?: string; // consumer contact info (CPSC)
+  remedy?: string; // remedy description (CPSC)
 }

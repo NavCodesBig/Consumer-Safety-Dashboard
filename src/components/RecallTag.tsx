@@ -21,6 +21,8 @@ interface RecallTagProps {
   onToggleReviewed: (id: string) => void;
   isDistrictRelevant: boolean;
   districtName: string;
+  hasNote: boolean;
+  onOpenDetail: (id: string) => void;
 }
 
 export function RecallTag({
@@ -29,6 +31,8 @@ export function RecallTag({
   onToggleReviewed,
   isDistrictRelevant,
   districtName,
+  hasNote,
+  onOpenDetail,
 }: RecallTagProps) {
   const style = severityStyles[recall.severity];
   const [expanded, setExpanded] = useState(false);
@@ -53,8 +57,13 @@ export function RecallTag({
         </time>
       </div>
 
-      <h3 className="font-display text-lg font-bold text-ink leading-snug mb-1.5">
-        {recall.title}
+      <h3 className="font-display text-lg font-bold leading-snug mb-1.5">
+        <button
+          onClick={() => onOpenDetail(recall.id)}
+          className="text-left text-ink hover:text-primary hover:underline underline-offset-2"
+        >
+          {recall.title}
+        </button>
       </h3>
 
       <p className={`text-sm text-ink-soft leading-snug mb-1 ${expanded ? '' : 'line-clamp-3'}`}>
@@ -88,6 +97,15 @@ export function RecallTag({
           <span className="font-data text-ink-soft truncate">{recall.category}</span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {hasNote && (
+            <span
+              title="Has staff note"
+              aria-label="Has staff note"
+              className="font-data text-[10px] text-ink-soft border border-line px-1.5 py-0.5"
+            >
+              NOTE
+            </span>
+          )}
           {isDistrictRelevant && (
             <span className="font-data font-medium text-white bg-primary-dark px-2 py-0.5">
               {districtName.toUpperCase()} RELEVANT

@@ -1,6 +1,7 @@
 import type { Severity } from '../types/recall';
 
 export type SeverityFilter = Severity | 'all';
+export type SortMode = 'priority' | 'newest';
 
 interface FilterBarProps {
   categories: string[];
@@ -15,6 +16,8 @@ interface FilterBarProps {
   hideReviewed: boolean;
   onHideReviewedChange: (v: boolean) => void;
   districtName: string;
+  sort: SortMode;
+  onSortChange: (s: SortMode) => void;
 }
 
 const SEVERITY_OPTIONS: { value: SeverityFilter; label: string }[] = [
@@ -37,6 +40,8 @@ export function FilterBar({
   hideReviewed,
   onHideReviewedChange,
   districtName,
+  sort,
+  onSortChange,
 }: FilterBarProps) {
   return (
     <div className="bg-paper border border-line p-4 space-y-3">
@@ -67,6 +72,19 @@ export function FilterBar({
               {o.label}
             </option>
           ))}
+        </select>
+
+        <label htmlFor="sort-select" className="sr-only">
+          Sort order
+        </label>
+        <select
+          id="sort-select"
+          value={sort}
+          onChange={(e) => onSortChange(e.target.value as SortMode)}
+          className="text-sm px-2 py-2 border border-ink-soft bg-paper text-ink"
+        >
+          <option value="priority">Sort: district priority</option>
+          <option value="newest">Sort: newest first</option>
         </select>
 
         <div className="ml-auto flex items-center gap-4">

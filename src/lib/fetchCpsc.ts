@@ -12,6 +12,9 @@ interface CpscResult {
   Description: string;
   URL?: string;
   Hazards?: CpscHazard[];
+  ConsumerContact?: string;
+  Remedies?: { Name: string }[];
+  SoldAtLabel?: string;
 }
 
 // CPSC doesn't give a clean severity classification like FDA does.
@@ -81,7 +84,7 @@ async function fetchCpscWindow(months: number): Promise<CpscResult[]> {
   return data;
 }
 
-export async function fetchCpscRecalls(limit = 60): Promise<Recall[]> {
+export async function fetchCpscRecalls(limit = 200): Promise<Recall[]> {
   let data = await fetchCpscWindow(6);
   if (isErrorSentinel(data)) {
     // Backend hiccup on the wide window — retry once with a narrower one
@@ -106,8 +109,10 @@ export async function fetchCpscRecalls(limit = 60): Promise<Recall[]> {
         category: 'Consumer Products',
         severity: estimateSeverity(r.Hazards),
         states: [],
-        searchText: `${title} ${description}`,
+        searchText: `${title} ${description} ${r.SoldAtLabel ?? ''}`,
         url: safeCpscUrl(r.URL),
+        contact: r.ConsumerContact ? stripHtml(r.ConsumerContact) : undefined,
+        remedy: r.Remedies?.length ? stripHtml(r.Remedies.map((x) => x.Name).join(', ')) : undefined,
       };
     });
 }
